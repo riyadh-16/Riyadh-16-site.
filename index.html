@@ -1,4 +1,149 @@
 
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import {
+  getAuth,
+  RecaptchaVerifier,
+  signInWithPhoneNumber,
+  onAuthStateChanged,
+  signOut
+} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  query,
+  orderBy,
+  onSnapshot,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+const ADMIN_PHONE = "+918209936059";
+const COLLECTION_NAME = "Entries";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC06dzQ7zwfbbd2CDbv5007q0LTuxB7g",
+  authDomain: "riyadh-16-ed2a3.firebaseapp.com",
+  projectId: "riyadh-16-ed2a3",
+  storageBucket: "riyadh-16-ed2a3.firebasestorage.app",
+  messagingSenderId: "668995886125",
+  appId: "1:668995886125:web:6392cb5505716ecb44aca4",
+  measurementId: "G-NVEMBRZYRV"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const $ = (id) => document.getElementById(id);
+const setStatus = (msg) => {
+  if ($("statusMsg")) $("statusMsg").textContent = msg;
+};
+
+if ($("year")) $("year").textContent = new Date().getFullYear();
+if ($("entryDate")) $("entryDate").valueAsDate = new Date();
+
+const recaptchaVerifier = new RecaptchaVerifier(auth, "recaptcha-container", {
+  size: "normal"
+});
+
+$("sendOtpBtn")?.addEventListener("click", async () => {
+  try {
+    setStatus("OTP bheja ja raha hai...");
+    window.confirmationResult = await signInWithPhoneNumber(
+      auth,
+      ADMIN_PHONE,
+      recaptchaVerifier
+    );
+    $("stepPhone")?.classList.add("hidden");
+    $("stepOtp")?.classList.remove("hidden");
+    setStatus("OTP bhej diya gaya hai.");
+  } catch (err) {
+    setStatus("OTP Error: " + err.message);
+  }
+});
+
+$("cancelOtpBtn")?.addEventListener("click", () => {
+  $("stepOtp")?.classList.add("hidden");
+  $("stepPhone")?.classList.remove("hidden");
+  setStatus("");
+});
+
+$("verifyOtpBtn")?.addEventListener("click", async () => {
+  const code = $("otpCode")?.value.trim();
+  if (!window.confirmationResult || !code) {
+    setStatus("Pehle OTP bhejo aur 6-digit code daalo.");
+    return;
+  }
+  try {
+    await window.confirmationResult.confirm(code);
+    if ($("otpCode")) $("otpCode").value = "";
+    setStatus("Admin login safal!");
+  } catch (err) {
+    setStatus("Login Error: " + err.message);
+  }
+});
+
+$("logoutBtn")?.addEventListener("click", async () => {
+  await signOut(auth);
+  setStatus("Logged out.");
+});
+
+onAuthStateChanged(auth, async (user) => {
+  if (user && user.phoneNumber === ADMIN_PHONE) {
+    $("stepPhone")?.classList.add("hidden");
+    $("stepOtp")?.classList.add("hidden");
+    $("adminPanel")?.classList.remove("hidden");
+  } else {
+    if (user) await signOut(auth);
+    $("adminPanel")?.classList.add("hidden");
+    $("stepOtp")?.classList.add("hidden");
+    $("stepPhone")?.classList.remove("hidden");
+  }
+});
+
+$("saveBtn")?.addEventListener("click", async () => {
+  if (!auth.currentUser || auth.currentUser.phoneNumber !== ADMIN_PHONE) {
+    setStatus("Pehle admin login karo.");
+    return;
+  }
+
+  const dateVal = $("entryDate")?.value;
+  const numVal = $("entryNumber")?.value.trim();
+  const isMainVal = Boolean($("entryMain")?.checked);
+
+  if (!dateVal || !numVal) {
+    setStatus("Date aur Daily Number dono bharo.");
+    return;
+  }
+
+  try {
+    setStatus("Save ho raha hai...");
+    await addDoc(collection(db, COLLECTION_NAME), {
+      date: dateVal,
+      number: numVal,
+      isMain: isMainVal,
+      createdAt: serverTimestamp()
+    });
+    if ($("entryNumber")) $("entryNumber").value = "";
+    if ($("entryMain")) $("entryMain").checked = false;
+    setStatus("Save aur publish ho gaya!");
+  } catch (err) {
+    setStatus("Save Error: " + err.message);
+  }
+});
+
+const q = query(collection(db, COLLECTION_NAME), orderBy("createdAt", "desc"));
+
+onSnapshot(
+  q,
+  (snapshot) => {
+    const rows = [];
+    snapshot.forEach((doc) => rows.push({ id: doc.id, ...doc.data() }));
+
+    const validRows = rows.filter((r) => r.number !== undefined && r.number !== "");
+    const mainRow =
+
+
 <!DOCTYPE html>
 <html lang="hi">
 <head>
